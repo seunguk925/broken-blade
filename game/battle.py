@@ -1,3 +1,7 @@
+import random
+
+from PIL import Image
+
 from game import config
 from game.attacks import (Slash, Slam, Wave, Boomerang, Orb, CounterSlash,
                           make_orb_fan, direction_to, distance, paste_center)
@@ -24,6 +28,7 @@ class BattleScene:
         self.end_timer = 0.0   # 승패가 난 뒤 결과 화면까지 남은 시간
         self.intro_timer = config.READY_TIME + config.FIGHT_TIME
         self.hitstop_timer = 0.0
+        self.shake_timer = 0.0
         self.banner_text = ""
         self.banner_color = config.TEXT
         self.banner_timer = 0.0
@@ -35,6 +40,8 @@ class BattleScene:
         self.pillar_img = make_sprite(PILLAR, PILLAR_PAL)
         self.rubble_img = make_sprite(RUBBLE, PILLAR_PAL)
         self.spark_img = make_sprite(SPARK, SPARK_PAL)
+        # 흔들림용 복사 이미지. 매 프레임 새로 만들지 않도록 여기서 한 번만 만든다
+        self.shake_buffer = Image.new("RGB", (config.WIDTH, config.HEIGHT))
         if start_phase == 3:  # 3페이즈부터 재도전해도 기둥은 다시 선다
             self.raise_pillars()
 
@@ -43,6 +50,7 @@ class BattleScene:
             self.hitstop_timer -= dt
             return None
         self.banner_timer = max(0.0, self.banner_timer - dt)
+        self.shake_timer = max(0.0, self.shake_timer - dt)
         self.update_effects(dt)
         self.player.update(dt, inp)
         if self.intro_timer > 0:  # READY · FIGHT! 동안 보스는 가만히
@@ -135,6 +143,7 @@ class BattleScene:
         # 4) 그 외 (방향이 틀린 패링 포함) → 맞음
         attack.hit_done = True
         p.take_hit()
+        self.shake_timer = config.SHAKE_TIME
 
     def is_facing(self, attack):
         """패링 방향과 '플레이어 → 공격' 방향의 내적이 크면 그쪽을 보고 막은 것."""
@@ -229,9 +238,17 @@ class BattleScene:
             attack.draw(draw, image)
         self.player.draw(draw, image)
         self.draw_effects(draw, image)
+        if self.shake_timer > 0:
+            self.shake(image)
         self.draw_top_hud(draw)
         self.draw_bottom_hud(draw, image)
         self.draw_banner(draw)
+
+    def shake(self, image):
+        """지금까지 그린 전투 화면을 ±3px 밀어서 다시 붙인다. HUD는 이 뒤에 그려서 고정."""
+        n = config.SHAKE_PIXELS
+        self.shake_buffer.paste(image)
+        image.paste(self.shake_buffer, (random.randint(-n, n), random.randint(-n, n)))
 
     def draw_pillars(self, image):
         for pillar in self.pillars:
