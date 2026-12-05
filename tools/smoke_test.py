@@ -14,7 +14,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from PIL import Image, ImageDraw  # noqa: E402
 
 from game import config  # noqa: E402
+from game import patterns  # noqa: E402
 from game.app import App  # noqa: E402
+from game.attacks import (Slash, Slam, Wave, Boomerang, Orb,  # noqa: E402
+                          direction_to, distance)
 from game.battle import BattleScene  # noqa: E402
 from game.characters import CHARACTERS  # noqa: E402
 from game.input import Input  # noqa: E402
@@ -23,6 +26,9 @@ from game.scenes import ResultScene  # noqa: E402
 DT = config.STEP
 BUTTONS = ["UP", "DOWN", "LEFT", "RIGHT", "A", "B"]
 RANDOM_MINUTES = 5
+BOT_MAX_MINUTES = 15
+LEAD_FRAMES = 2          # 자동 입력은 공격이 닿기 2프레임 전에 버튼을 누른다
+PILLAR_KEYS = [{"UP", "LEFT"}, {"UP"}, {"UP", "RIGHT"}]  # 왼쪽·가운데·오른쪽 기둥 방향
 
 
 class Runner:
@@ -78,6 +84,93 @@ def test_random(char_index, results):
     results.append(runner)
 
 
+def keys_toward(dx, dy):
+    """방향 벡터를 가장 가까운 8방향 버튼으로 바꾼다."""
+    keys = set()
+    if dx > 0.38:
+        keys.add("RIGHT")
+    if dx < -0.38:
+        keys.add("LEFT")
+    if dy > 0.38:
+        keys.add("DOWN")
+    if dy < -0.38:
+        keys.add("UP")
+    return keys
+
+
+def frames_to_contact(attack, player):
+    """공격이 플레이어에 닿기까지 남은 프레임 수 (대략). 위협이 아니면 None."""
+    dist = distance(attack.x, attack.y, player.x, player.y)
+    if isinstance(attack, Slam):
+        return (patterns.SLAM_DELAY - attack.timer) / DT
+    if isinstance(attack, Wave):
+        if attack.ring > dist:
+            return None  # 링이 이미 지나감
+        gap = dist - attack.ring - patterns.WAVE_THICKNESS - player.radius
+        return gap / (patterns.WAVE_SPEED * DT)
+    gap = dist - attack.radius - player.radius
+    speeds = {Slash: patterns.SLASH_SPEED, Orb: patterns.ORB_SPEED, Boomerang: patterns.BOOMERANG_SPEED}
+    if type(attack) not in speeds or getattr(attack, "reflected", False) or getattr(attack, "parried", False):
+        return None
+    return gap / (speeds[type(attack)] * DT)
+
+
+def bot_keys(battle):
+    """닿기 직전인 공격을 찾아, 패링 가능하면 맞는 방향 + B, 아니면 A(구르기)."""
+    p = battle.player
+    for attack in battle.attacks:
+        if attack.done or attack.hit_done:
+            continue
+        left = frames_to_contact(attack, p)
+        if left is None or not 0 <= left <= LEAD_FRAMES:
+            continue
+        if not attack.is_parryable():
+            return {"A"}
+        if isinstance(attack, Orb):
+            return aim_orb(battle) | {"B"}
+        return keys_toward(*direction_to(p.x, p.y, attack.x, attack.y)) | {"B"}
+    return set()
+
+
+def aim_orb(battle):
+    """반사탄은 아직 서 있는 기둥 쪽으로, 기둥이 없으면 위(보스)로 튕긴다."""
+    for i, pillar in enumerate(battle.pillars):
+        if pillar["alive"]:
+            return PILLAR_KEYS[i]
+    return {"UP"}
+
+
+def test_bot(char_index, results):
+    """정답 입력으로 CLEAR까지. GAME OVER가 나면 B로 재도전하며 계속한다."""
+    runner = Runner()
+    runner.start_battle(char_index)
+    last = set()
+    retries = 0
+    last_result = None
+    for _ in range(int(BOT_MAX_MINUTES * 60 / DT)):
+        scene = runner.app.scene
+        keys = set()
+        if isinstance(scene, BattleScene):
+            keys = bot_keys(scene)
+        elif isinstance(scene, ResultScene):
+            if scene.cleared:
+                break
+            keys = {"B"}
+            if scene is not last_result:
+                retries += 1
+                last_result = scene
+        if keys & last & {"A", "B"}:
+            keys = set()  # 같은 버튼을 계속 누르고 있으면 '눌린 순간'이 안 생기니 한 번 뗀다
+        runner.step(keys)
+        last = keys
+    scene = runner.app.scene
+    assert isinstance(scene, ResultScene) and scene.cleared, "자동 입력으로 CLEAR 못 함"
+    name = CHARACTERS[char_index]["name"]
+    print(f"[bot]    {name:<9} CLEAR  time {int(scene.time) // 60:02d}:{int(scene.time) % 60:02d}  "
+          f"parries {scene.parry_count}  reached phase {runner.max_phase}  retries {retries}")
+    results.append(runner)
+
+
 def run_check(label, func, *args):
     """테스트 하나를 돌리고, 예외가 나면 내용을 보여 주고 실패로 센다."""
     try:
@@ -94,6 +187,8 @@ def main():
     ok = True
     for i in range(len(CHARACTERS)):
         ok = run_check(f"random {i}", test_random, i, runners) and ok
+    for i in range(len(CHARACTERS)):
+        ok = run_check(f"bot {i}", test_bot, i, runners) and ok
 
     frames = sum(r.frames for r in runners)
     busy = sum(r.busy_time for r in runners)
