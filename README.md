@@ -106,7 +106,7 @@ hw/              # 하드웨어 코드 (ST7789 화면, GPIO 버튼)
 game/            # 게임 로직 (표준 라이브러리 + Pillow만, 하드웨어 import 없음)
 assets/fonts/    # Press Start 2P 폰트와 라이선스
 tools/           # 스모크 테스트
-docs/            # 설계서(SPEC.md), 발표용 코드 설명서(CODE_GUIDE.md)
+docs/            # 구현 설계서(SPEC.md)
 ```
 <br>
 
