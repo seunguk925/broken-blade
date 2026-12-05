@@ -98,6 +98,9 @@ class Player:
     def draw(self, draw, image):
         left, top = self.x - 16, self.y - 16
         draw.ellipse((left - 2, top + 28, left + 33, top + 33), fill=config.SHADOW)
+        # 맞은 뒤 무적 중에는 2프레임(1/15초)마다 안 그려서 깜빡이게
+        if self.is_invincible() and int(self.invincible_timer * 15) % 2 == 1:
+            return
         sprite = self.sprites[self.state]
         image.paste(sprite, (left, top), sprite)
         if self.state == "parry":
