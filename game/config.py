@@ -1,0 +1,41 @@
+"""화면 크기, 색, 공통 수치. 튜닝 숫자는 여기(와 characters.py, patterns.py)에만 둔다."""
+import os
+
+# 화면
+WIDTH = HEIGHT = 240
+STEP = 1 / 30          # 게임 로직 갱신 간격 (30fps)
+SHOW_FPS = False       # True면 왼쪽 위에 FPS 표시
+
+# 경로: 실행 위치와 상관없이 찾도록 이 파일 기준으로 만든다
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FONT_PATH = os.path.join(ROOT, "assets", "fonts", "PressStart2P-Regular.ttf")
+
+# 입력
+DIRECTION_BUFFER = 0.15  # 방향을 놓아도 이 시간 동안은 패링 방향으로 기억
+
+# 색 (부록 A-3)
+BG = "#0f1124"
+FLOOR = "#161a33"
+WALL = "#1d1a33"
+WALL_LINE = "#262242"
+LINE = "#2a2f55"
+HUD = "#0d0f1f"
+TEXT = "#f2efe6"
+DIM = "#8b88a8"
+MUTED = "#5b5878"
+GOLD = "#e8c15a"
+BOSS_HP = "#ff4b4b"
+BOSS_HP_HI = "#ff8a7a"
+BOSS_HP_BG = "#2a0f1a"
+BOSS_HP_BORDER = "#3a3450"
+SHADOW = "#0c0e20"
+PEDESTAL = "#232848"
+NORMAL = "#ffffff"
+UNBLOCK = "#ff4b4b"
+UNDODGE = "#4ba3ff"
+BOOMERANG = "#ffd23f"
+REFLECT = "#5ee07a"
+REFLECTED = "#d8ff6b"
+STAT_HP = "#ff5a6e"
+STAT_ATK = "#ffb84b"
+STAT_PARRY = "#4ba3ff"
