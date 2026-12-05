@@ -171,6 +171,29 @@ def test_bot(char_index, results):
     results.append(runner)
 
 
+def test_idle(char_index, start_phase, results):
+    """아무것도 안 누르면 GAME OVER → B로 같은 캐릭터·같은 페이즈부터 재도전되는지."""
+    runner = Runner()
+    runner.start_battle(char_index)
+    character = CHARACTERS[char_index]
+    runner.app.scene = BattleScene(character, start_phase)  # 3페이즈 재도전도 확인하려고 바로 넣음
+    while not isinstance(runner.app.scene, ResultScene):
+        runner.step(set())
+        assert runner.frames < 30 * 60 * 5, "5분 안에 GAME OVER가 안 남"
+    result = runner.app.scene
+    assert not result.cleared and result.phase == start_phase, "GAME OVER 페이즈가 다름"
+    while isinstance(runner.app.scene, ResultScene):
+        runner.step({"B"} if runner.frames % 2 == 0 else set())
+    retry = runner.app.scene
+    assert isinstance(retry, BattleScene) and retry.player.name == character["name"]
+    assert retry.boss.phase == start_phase and retry.player.hp == retry.player.max_hp
+    if start_phase == 3:
+        assert len(retry.pillars) == 3 and retry.boss.shielded, "3페이즈 재도전에 기둥이 없음"
+    print(f"[idle]   {character['name']:<9} GAME OVER at phase {result.phase} "
+          f"({result.time:.1f}s) -> retry phase {retry.boss.phase}, hp {retry.player.hp}/{retry.player.max_hp}")
+    results.append(runner)
+
+
 def run_check(label, func, *args):
     """테스트 하나를 돌리고, 예외가 나면 내용을 보여 주고 실패로 센다."""
     try:
@@ -189,6 +212,9 @@ def main():
         ok = run_check(f"random {i}", test_random, i, runners) and ok
     for i in range(len(CHARACTERS)):
         ok = run_check(f"bot {i}", test_bot, i, runners) and ok
+    for i in range(len(CHARACTERS)):
+        ok = run_check(f"idle {i}", test_idle, i, 1, runners) and ok
+    ok = run_check("idle phase 3", test_idle, 0, 3, runners) and ok
 
     frames = sum(r.frames for r in runners)
     busy = sum(r.busy_time for r in runners)
