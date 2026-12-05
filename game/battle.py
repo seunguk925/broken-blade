@@ -16,6 +16,8 @@ class BattleScene:
         self.player = Player(character)
         self.boss = Boss(start_phase)
         self.attacks = []
+        self.elapsed = 0.0     # 전투 시간 (결과 화면 기록)
+        self.end_timer = 0.0   # 승패가 난 뒤 결과 화면까지 남은 시간
         self.intro_timer = config.READY_TIME + config.FIGHT_TIME
         self.banner_text = ""
         self.banner_color = config.TEXT
@@ -32,9 +34,36 @@ class BattleScene:
         if self.intro_timer > 0:  # READY · FIGHT! 동안 보스는 가만히
             self.intro_timer -= dt
             return None
+        if self.is_over():
+            return self.update_ending(dt)
+        self.elapsed += dt
         self.boss.update(dt, self)
         self.update_attacks(dt)
+        self.check_end()
         return None
+
+    def is_over(self):
+        return self.boss.hp <= 0 or self.player.hp <= 0
+
+    def check_end(self):
+        if self.is_over():
+            self.end_timer = config.END_DELAY
+            self.clear_attacks()
+
+    def clear_attacks(self):
+        for attack in self.attacks:
+            attack.done = True
+        self.attacks = []
+
+    def update_ending(self, dt):
+        self.end_timer -= dt
+        if self.end_timer > 0:
+            return None
+        # scenes.py가 이 파일을 import하므로, 서로 물리지 않게 쓸 때 import한다
+        from game.scenes import ResultScene
+        cleared = self.boss.hp <= 0
+        return ResultScene(self.character, cleared, self.elapsed,
+                           self.player.parry_count, self.boss.phase)
 
     def update_attacks(self, dt):
         # 도중에 공격이 추가·정리될 수 있어서 복사본을 돌린다

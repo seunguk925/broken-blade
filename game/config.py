@@ -32,6 +32,7 @@ WARN_RING_DIAMETER = 68
 READY_TIME = 0.6        # 시작 배너 READY
 FIGHT_TIME = 0.4        # 이어서 FIGHT!, 끝나면 보스가 움직인다
 END_DELAY = 0.8         # 승패가 난 뒤 결과 화면까지
+RESULT_INPUT_DELAY = 0.5  # 결과 화면에서 연타로 바로 넘어가지 않게 입력을 잠깐 막음
 
 # 색 (부록 A-3)
 BG = "#0f1124"
