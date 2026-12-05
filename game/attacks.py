@@ -8,7 +8,16 @@ import math
 from game import config
 from game.patterns import (PATTERNS, SLASH_SPEED, SLASH_RADIUS,
                            SLAM_DELAY, SLAM_BLAST_TIME, SLAM_RADIUS,
-                           COUNTER_SPEED, COUNTER_RADIUS)
+                           COUNTER_SPEED, COUNTER_RADIUS,
+                           WAVE_SPEED, WAVE_THICKNESS, WAVE_MAX_RADIUS,
+                           BOOMERANG_SPEED, BOOMERANG_RANGE, BOOMERANG_RETURN_SPEED, BOOMERANG_RADIUS)
+from game.sprites import (make_sprite, darken_palette,
+                          BOOMERANG, BOOMERANG_PAL, BOOMERANG_GOLD)
+
+# 공격 그림은 모듈을 불러올 때 한 번만 만든다
+BOOMERANG_IMG = make_sprite(BOOMERANG, BOOMERANG_PAL)
+BOOMERANG_GOLD_IMG = make_sprite(BOOMERANG, BOOMERANG_GOLD)
+BOOMERANG_TRAIL_IMG = make_sprite(BOOMERANG, darken_palette(BOOMERANG_GOLD, 0.5))
 
 
 def distance(x1, y1, x2, y2):
@@ -30,6 +39,13 @@ def circles_touch(a, b):
 
 def off_screen(x, y, margin=24):
     return x < -margin or x > config.WIDTH + margin or y < -margin or y > config.HEIGHT + margin
+
+
+def paste_center(image, sprite, x, y):
+    """스프라이트 가운데가 (x, y)에 오도록 붙인다."""
+    left = int(x) - sprite.width // 2
+    top = int(y) - sprite.height // 2
+    image.paste(sprite, (left, top), sprite)
 
 
 class Attack:
@@ -141,3 +157,90 @@ class CounterSlash(Attack):
             x = self.x - self.dx * 14 * step
             y = self.y - self.dy * 14 * step
             draw.arc((x - 12, y - 12, x + 12, y + 12), 180, 360, fill=color, width=3)
+
+
+class Wave(Attack):
+    """파란색 회피 불가 파동: 보스 중심에서 링이 퍼진다. 구르기 무적이 안 통해서 패링만 가능.
+
+    중심(x, y)이 보스라서, is_facing에서 "플레이어 → 공격" 방향이 자연스럽게 위쪽이 된다.
+    """
+
+    def __init__(self, x, y):
+        super().__init__(x, y, 0, "undodgeable")
+        self.ring = 0.0  # 지금 링 반지름
+
+    def update(self, dt, battle):
+        self.ring += WAVE_SPEED * dt
+        if self.ring >= WAVE_MAX_RADIUS:
+            self.done = True
+
+    def can_hit_now(self, player):
+        if self.done or self.hit_done:
+            return False
+        # 링 두께 안에 플레이어 원이 걸치면 닿은 것
+        gap = abs(distance(self.x, self.y, player.x, player.y) - self.ring)
+        return gap < WAVE_THICKNESS + player.radius
+
+    def on_parried(self, battle):
+        battle.spawn_counter()  # 링은 지우지 않고 계속 퍼져 나간다 (hit_done이라 다시 안 맞음)
+
+    def draw(self, draw, image):
+        r = self.ring
+        draw.ellipse((self.x - r, self.y - r, self.x + r, self.y + r), outline=config.UNDODGE, width=4)
+        if r > 6:
+            r -= 6
+            draw.ellipse((self.x - r, self.y - r, self.x + r, self.y + r), outline=config.UNDODGE, width=1)
+
+
+class Boomerang(Attack):
+    """노란색 부메랑: 플레이어를 지나 아래까지 갔다가 보스 쪽으로 꺾어 돌아온다.
+
+    나갈 때는 패링 불가(구르기로 피함). 돌아올 때 아래쪽으로 패링하면 되받아서 보스를 맞힌다.
+    """
+
+    def __init__(self, x, y, target_x, target_y):
+        super().__init__(x, y, BOOMERANG_RADIUS, "boomerang")
+        self.dx, self.dy = direction_to(x, y, target_x, target_y)
+        self.traveled = 0.0
+        self.returning = False
+        self.parried = False  # 플레이어가 되받았는지
+        self.trail = []       # 되받은 뒤 잔상용 최근 위치
+
+    def update(self, dt, battle):
+        boss = battle.boss
+        if self.returning:
+            # 매 프레임 보스 쪽으로 방향을 다시 잡는다
+            self.dx, self.dy = direction_to(self.x, self.y, boss.x, boss.y)
+        speed = BOOMERANG_RETURN_SPEED if self.parried else BOOMERANG_SPEED
+        self.x += self.dx * speed * dt
+        self.y += self.dy * speed * dt
+        self.traveled += speed * dt
+
+        if not self.returning and (self.traveled >= BOOMERANG_RANGE or off_screen(self.x, self.y, 0)):
+            self.returning = True
+            self.hit_done = False  # 돌아올 때 다시 판정한다
+        if self.parried:
+            self.trail = (self.trail + [(self.x, self.y)])[-7:]
+        if self.returning and circles_touch(self, boss):
+            if self.parried:
+                battle.damage_boss(battle.player.attack)
+            self.done = True  # 못 되받았으면 보스 손으로 돌아가 사라진다
+
+    def is_parryable(self):
+        return self.returning and not self.parried
+
+    def can_hit_now(self, player):
+        return not self.parried and super().can_hit_now(player)
+
+    def on_parried(self, battle):
+        self.parried = True  # 방향과 상관없이 보스를 향해 날아간다
+
+    def draw(self, draw, image):
+        if self.parried:
+            for i in (0, 3):  # 잔상 2개
+                if i < len(self.trail):
+                    tx, ty = self.trail[i]
+                    paste_center(image, BOOMERANG_TRAIL_IMG, tx, ty)
+            paste_center(image, BOOMERANG_GOLD_IMG, self.x, self.y)
+        else:
+            paste_center(image, BOOMERANG_IMG, self.x, self.y)
