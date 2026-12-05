@@ -1,5 +1,9 @@
-"""도트 그림과 팔레트. 그림 파일 대신 문자열로 그린다 (한 글자 = 한 픽셀, '.' = 투명)."""
-from PIL import Image
+"""도트 그림, 팔레트, 글자. 그림 파일 대신 문자열로 그린다 (한 글자 = 한 픽셀, '.' = 투명)."""
+from PIL import Image, ImageFont
+
+from game import config
+
+_fonts = {}  # 크기별 폰트. 파일을 매번 열지 않도록 한 번만 연다
 
 # ---------- 도트 격자 (부록 A-1) ----------
 
@@ -221,3 +225,34 @@ def darken_palette(palette, factor):
     for key, (r, g, b) in palette.items():
         dark[key] = (int(r * factor), int(g * factor), int(b * factor))
     return dark
+
+
+# ---------- 글자 ----------
+
+def get_font(size):
+    """Press Start 2P 폰트. 크기는 8, 16, 24만 쓴다 (8의 배수라 픽셀이 안 깨짐)."""
+    if size not in _fonts:
+        try:
+            _fonts[size] = ImageFont.truetype(config.FONT_PATH, size)
+        except OSError:
+            # 폰트 파일이 없어도 게임이 멈추지 않게 기본 폰트로
+            _fonts[size] = ImageFont.load_default()
+    return _fonts[size]
+
+
+def text_width(draw, text, size):
+    left, top, right, bottom = draw.textbbox((0, 0), text, font=get_font(size))
+    return right - left
+
+
+def draw_text(draw, x, y, text, size, color):
+    draw.text((x, y), text, font=get_font(size), fill=color)
+
+
+def draw_text_center(draw, y, text, size, color):
+    x = (config.WIDTH - text_width(draw, text, size)) // 2
+    draw_text(draw, x, y, text, size, color)
+
+
+def draw_text_right(draw, right, y, text, size, color):
+    draw_text(draw, right - text_width(draw, text, size), y, text, size, color)
