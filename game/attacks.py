@@ -10,14 +10,17 @@ from game.patterns import (PATTERNS, SLASH_SPEED, SLASH_RADIUS,
                            SLAM_DELAY, SLAM_BLAST_TIME, SLAM_RADIUS,
                            COUNTER_SPEED, COUNTER_RADIUS,
                            WAVE_SPEED, WAVE_THICKNESS, WAVE_MAX_RADIUS,
-                           BOOMERANG_SPEED, BOOMERANG_RANGE, BOOMERANG_RETURN_SPEED, BOOMERANG_RADIUS)
+                           BOOMERANG_SPEED, BOOMERANG_RANGE, BOOMERANG_RETURN_SPEED, BOOMERANG_RADIUS,
+                           ORB_SPEED, ORB_RADIUS, ORB_SPREAD, ORB_REFLECT_SPEED)
 from game.sprites import (make_sprite, darken_palette,
-                          BOOMERANG, BOOMERANG_PAL, BOOMERANG_GOLD)
+                          BOOMERANG, BOOMERANG_PAL, BOOMERANG_GOLD, ORB, ORB_PAL, ORB_REFLECTED)
 
 # 공격 그림은 모듈을 불러올 때 한 번만 만든다
 BOOMERANG_IMG = make_sprite(BOOMERANG, BOOMERANG_PAL)
 BOOMERANG_GOLD_IMG = make_sprite(BOOMERANG, BOOMERANG_GOLD)
 BOOMERANG_TRAIL_IMG = make_sprite(BOOMERANG, darken_palette(BOOMERANG_GOLD, 0.5))
+ORB_IMG = make_sprite(ORB, ORB_PAL)
+ORB_REFLECTED_IMG = make_sprite(ORB, ORB_REFLECTED)
 
 
 def distance(x1, y1, x2, y2):
@@ -244,3 +247,43 @@ class Boomerang(Attack):
             paste_center(image, BOOMERANG_GOLD_IMG, self.x, self.y)
         else:
             paste_center(image, BOOMERANG_IMG, self.x, self.y)
+
+
+class Orb(Attack):
+    """초록색 반사탄: 패링하면 누른 방향 그대로 튕겨 나간다 (기둥을 부수거나 보스를 맞힘)."""
+
+    def __init__(self, x, y, dx, dy):
+        super().__init__(x, y, ORB_RADIUS, "reflect")
+        self.dx, self.dy = dx, dy
+        self.reflected = False
+
+    def update(self, dt, battle):
+        speed = ORB_REFLECT_SPEED if self.reflected else ORB_SPEED
+        self.x += self.dx * speed * dt
+        self.y += self.dy * speed * dt
+        # 기둥에 닿는 건 battle.update_pillars()에서, 보스에 닿는 건 여기서 본다
+        if self.reflected and circles_touch(self, battle.boss):
+            battle.damage_boss(battle.player.attack)
+            self.done = True
+        elif off_screen(self.x, self.y):
+            self.done = True  # 부서진 기둥 쪽으로 보내면 아무것도 안 맞고 사라진다
+
+    def can_hit_now(self, player):
+        return not self.reflected and super().can_hit_now(player)
+
+    def on_parried(self, battle):
+        self.reflected = True
+        self.dx, self.dy = battle.player.parry_direction  # 누른 방향 그대로
+
+    def draw(self, draw, image):
+        paste_center(image, ORB_REFLECTED_IMG if self.reflected else ORB_IMG, self.x, self.y)
+
+
+def make_orb_fan(x, y, target_x, target_y):
+    """플레이어를 겨눈 가운데 1발 + 양옆 ±ORB_SPREAD도 2발."""
+    base = math.atan2(target_y - y, target_x - x)
+    orbs = []
+    for spread in (-ORB_SPREAD, 0, ORB_SPREAD):
+        angle = base + math.radians(spread)
+        orbs.append(Orb(x, y, math.cos(angle), math.sin(angle)))
+    return orbs

@@ -37,3 +37,7 @@ BOOMERANG_SPEED = 170
 BOOMERANG_RANGE = 160   # 이만큼 날아가면(플레이어 바로 아래) 되돌아온다
 BOOMERANG_RETURN_SPEED = 250  # 되받아서 보스에게 날아가는 속도
 BOOMERANG_RADIUS = 8
+ORB_SPEED = 90
+ORB_RADIUS = 6
+ORB_SPREAD = 20         # 3발 부채꼴의 양옆 각도(도)
+ORB_REFLECT_SPEED = 200  # 패링으로 튕겨 낸 속도
