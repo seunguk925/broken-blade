@@ -27,6 +27,7 @@ BOSS_X, BOSS_Y = 120, 62
 BOSS_RADIUS = 22
 BOSS_FLASH_TIME = 0.1   # 맞았을 때 흰색으로 깜빡이는 시간
 WARN_RING_DIAMETER = 68
+PHASE_BANNER_TIME = 1.2  # 페이즈 전환 배너 (이 동안 보스 무적·공격 안 함)
 
 # 전투 연출 시간
 READY_TIME = 0.6        # 시작 배너 READY
