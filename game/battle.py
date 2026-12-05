@@ -1,11 +1,12 @@
 from game import config
 from game.attacks import (Slash, Slam, Wave, Boomerang, Orb, CounterSlash,
-                          make_orb_fan, direction_to, distance)
+                          make_orb_fan, direction_to, distance, paste_center)
 from game.background import draw_background
 from game.boss import Boss, phase_for_hp
 from game.player import Player
 from game.sprites import (make_sprite, draw_text, draw_text_center, draw_text_right,
-                          HEART, HEART_FULL, HEART_EMPTY, PILLAR, RUBBLE, PILLAR_PAL)
+                          HEART, HEART_FULL, HEART_EMPTY, PILLAR, RUBBLE, PILLAR_PAL,
+                          SPARK, SPARK_PAL)
 
 FACING_MIN = 0.38  # cos 67.5도: 정확히 그 방향이거나 바로 옆 방향까지 인정
 
@@ -22,6 +23,7 @@ class BattleScene:
         self.elapsed = 0.0     # 전투 시간 (결과 화면 기록)
         self.end_timer = 0.0   # 승패가 난 뒤 결과 화면까지 남은 시간
         self.intro_timer = config.READY_TIME + config.FIGHT_TIME
+        self.hitstop_timer = 0.0
         self.banner_text = ""
         self.banner_color = config.TEXT
         self.banner_timer = 0.0
@@ -32,10 +34,14 @@ class BattleScene:
         self.heart_empty = make_sprite(HEART, HEART_EMPTY, 1)
         self.pillar_img = make_sprite(PILLAR, PILLAR_PAL)
         self.rubble_img = make_sprite(RUBBLE, PILLAR_PAL)
+        self.spark_img = make_sprite(SPARK, SPARK_PAL)
         if start_phase == 3:  # 3페이즈부터 재도전해도 기둥은 다시 선다
             self.raise_pillars()
 
     def update(self, dt, inp):
+        if self.hitstop_timer > 0:  # 히트스톱: 패링 직후 아주 잠깐 전부 멈춘다
+            self.hitstop_timer -= dt
+            return None
         self.banner_timer = max(0.0, self.banner_timer - dt)
         self.update_effects(dt)
         self.player.update(dt, inp)
@@ -117,6 +123,10 @@ class BattleScene:
             attack.hit_done = True
             attack.on_parried(self)
             p.on_parry_success()
+            self.hitstop_timer = config.HITSTOP_TIME
+            # 스파크는 플레이어 앞, 공격이 온 쪽 14px 지점에
+            tx, ty = direction_to(p.x, p.y, attack.x, attack.y)
+            self.add_effect("spark", p.x + tx * 14, p.y + ty * 14, config.SPARK_TIME)
             return
         # 3) 구르는 중 + 피할 수 있는 공격 → 그냥 통과 (한 번 피한 공격은 다시 판정 안 함)
         if p.is_dodging() and attack.is_dodgeable():
@@ -182,7 +192,7 @@ class BattleScene:
     # ---------- 연출 ----------
 
     def add_effect(self, kind, x, y, time):
-        self.effects.append({"kind": kind, "x": x, "y": y, "timer": time})
+        self.effects.append({"kind": kind, "x": x, "y": y, "timer": time, "time": time})
 
     def update_effects(self, dt):
         for effect in self.effects:
@@ -193,6 +203,18 @@ class BattleScene:
         for effect in self.effects:
             if effect["kind"] == "block":
                 draw_text_center(draw, int(effect["y"]), "BLOCK", 8, config.DIM)
+            elif effect["kind"] == "spark":
+                self.draw_spark(draw, image, effect)
+
+    def draw_spark(self, draw, image, effect):
+        """0.15초 동안 커지는 노란 원 + 대각선 짧은 선 4개 + 불꽃 그림."""
+        x, y = int(effect["x"]), int(effect["y"])
+        progress = 1 - effect["timer"] / effect["time"]
+        r = int(4 + 10 * progress)
+        draw.ellipse((x - r, y - r, x + r, y + r), outline=config.BOOMERANG, width=1)
+        for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+            draw.line((x + sx * r, y + sy * r, x + sx * (r + 4), y + sy * (r + 4)), fill=config.BOOMERANG)
+        paste_center(image, self.spark_img, x, y)
 
     def show_banner(self, text, color, time):
         self.banner_text, self.banner_color, self.banner_timer = text, color, time

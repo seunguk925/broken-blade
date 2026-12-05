@@ -36,6 +36,10 @@ PILLAR_RADIUS = 12
 BLOCK_TIME = 0.4         # 보호막에 막혔을 때 BLOCK 글자
 SHIELD_BROKEN_TIME = 0.8
 
+# 연출 (게임 판정에는 영향 없음)
+HITSTOP_TIME = 0.08      # 패링 성공 시 게임을 잠깐 멈춤
+SPARK_TIME = 0.15        # 패링 스파크
+
 # 전투 연출 시간
 READY_TIME = 0.6        # 시작 배너 READY
 FIGHT_TIME = 0.4        # 이어서 FIGHT!, 끝나면 보스가 움직인다
