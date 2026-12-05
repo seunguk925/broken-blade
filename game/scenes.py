@@ -1,6 +1,8 @@
 """타이틀 · 캐릭터 선택 · 결과 화면. 모든 씬은 update(dt, inp)와 draw(draw, image)만 맞춘다."""
 from game import config
-from game.sprites import (make_sprite, draw_text_center, TITLE_BLADE, TITLE_SHARD, TITLE_PAL)
+from game.characters import CHARACTERS, MAX_HP_BARS, MAX_ATK_BARS, MAX_PARRY_BARS
+from game.sprites import (make_sprite, draw_text, draw_text_center, draw_text_right,
+                          TITLE_BLADE, TITLE_SHARD, TITLE_PAL, PLAYER_IDLE)
 
 
 def fill_screen(draw, color):
@@ -37,12 +39,50 @@ class TitleScene:
         draw_text_center(draw, 222, "A:DODGE  B:PARRY", 8, config.MUTED)
 
 
+def draw_stat_row(draw, y, label, value_text, count, max_count, color):
+    """스탯 한 줄: 라벨, 칸 max_count개 중 count개 색칠, 오른쪽 값."""
+    draw_text(draw, 24, y, label, 8, config.TEXT)
+    for i in range(max_count):
+        x = 76 + i * 12
+        fill = color if i < count else config.LINE
+        draw.rectangle((x, y + 1, x + 9, y + 6), fill=fill)
+    draw_text_right(draw, 220, y, value_text, 8, config.DIM)
+
+
 class SelectScene:
+    def __init__(self):
+        self.index = 0
+        # 같은 그림 + 다른 팔레트 = 캐릭터 3명
+        self.sprites = [make_sprite(PLAYER_IDLE, c["palette"], 4) for c in CHARACTERS]
+
     def update(self, dt, inp):
+        if inp.just_pressed("LEFT"):
+            self.index = (self.index - 1) % len(CHARACTERS)
+        if inp.just_pressed("RIGHT"):
+            self.index = (self.index + 1) % len(CHARACTERS)
         if inp.just_pressed("A"):
             return TitleScene()
         return None
 
     def draw(self, draw, image):
+        c = CHARACTERS[self.index]
         fill_screen(draw, config.BG)
         draw_text_center(draw, 10, "CHOOSE YOUR WARDEN", 8, config.GOLD)
+        draw.ellipse((80, 82, 159, 95), fill=config.PEDESTAL)
+        sprite = self.sprites[self.index]
+        image.paste(sprite, (88, 22), sprite)
+        draw_text(draw, 40, 62, "<", 16, config.GOLD)
+        draw_text(draw, 186, 62, ">", 16, config.GOLD)
+        draw_text_center(draw, 108, c["name"], 16, config.TEXT)
+        draw_text_center(draw, 130, c["desc"], 8, config.DIM)
+
+        draw_stat_row(draw, 150, "HP", str(c["hp"]), c["hp"], MAX_HP_BARS, config.STAT_HP)
+        draw_stat_row(draw, 166, "ATK", str(c["attack"]), c["attack"], MAX_ATK_BARS, config.STAT_ATK)
+        draw_stat_row(draw, 182, "PARRY", f"{c['parry_window']:.2f}S",
+                      c["parry_level"], MAX_PARRY_BARS, config.STAT_PARRY)
+
+        for i in range(len(CHARACTERS)):  # 페이지 점
+            x = 105 + i * 12
+            fill = config.GOLD if i == self.index else config.LINE
+            draw.rectangle((x, 202, x + 5, 207), fill=fill)
+        draw_text_center(draw, 224, "B:SELECT  A:BACK", 8, config.MUTED)
