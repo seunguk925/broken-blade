@@ -2,9 +2,11 @@ from PIL import Image, ImageDraw
 
 from hw.display import Display, WIDTH, HEIGHT
 from hw.buttons import Buttons
-from game.loop import run
+from game import config
+from game.app import App
 from game.fps import FpsCounter
-from game.demo_scene import DemoScene
+from game.input import Input
+from game.loop import run
 
 
 def main():
@@ -12,7 +14,8 @@ def main():
 
     try:
         buttons = Buttons()
-        scene = DemoScene(WIDTH, HEIGHT)
+        inp = Input()
+        app = App()
         fps = FpsCounter()
 
         # 프레임 이미지는 한 번만 만들어서 계속 덮어 그린다
@@ -20,13 +23,17 @@ def main():
         draw = ImageDraw.Draw(image)
 
         def update(dt):
-            scene.update(dt, buttons.pressed())
+            inp.update(buttons.pressed(), dt)
+            app.update(dt, inp)
 
         def render():
-            scene.draw(draw, fps.fps)
+            app.draw(draw, image)
+            if config.SHOW_FPS:
+                draw.text((2, 2), f"FPS {fps.fps:.1f}", fill="white")
             display.show(image)
             fps.tick()
-        run(update, render)
+
+        run(update, render, step=config.STEP)
     except KeyboardInterrupt:
         pass
     finally:
