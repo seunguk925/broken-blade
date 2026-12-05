@@ -5,6 +5,15 @@ from game.patterns import PATTERNS, PHASES, PHASE3_OPEN_PATTERNS, BOSS_MAX_HP, P
 from game.sprites import make_sprite, BOSS, BOSS_PAL, BOSS_FLASH_PAL
 
 
+def phase_for_hp(hp):
+    """체력 20 이하면 2페이즈, 10 이하면 3페이즈."""
+    if hp <= PHASE_START_HP[3]:
+        return 3
+    if hp <= PHASE_START_HP[2]:
+        return 2
+    return 1
+
+
 class Boss:
     """보스 상태 머신: idle(대기) → warn(예고) → attack(공격 생성) → recover(내 공격이 끝날 때까지) → idle"""
 
@@ -41,6 +50,14 @@ class Boss:
             self.set_state("recover")
         elif self.state == "recover" and self.attacks_finished():
             self.set_state("idle")
+        elif self.state == "transition" and self.timer >= config.PHASE_BANNER_TIME:
+            self.set_state("idle")
+
+    def enter_phase(self, phase):
+        """페이즈 전환: 배너가 떠 있는 동안(transition) 공격도 안 하고 맞지도 않는다."""
+        self.phase = phase
+        self.my_attacks = []
+        self.set_state("transition")
 
     def set_state(self, state):
         self.state = state
@@ -67,7 +84,7 @@ class Boss:
         return key
 
     def take_damage(self, amount):
-        if self.shielded:
+        if self.shielded or self.state == "transition":
             return
         self.hp = max(0, self.hp - amount)
         self.flash_timer = config.BOSS_FLASH_TIME
