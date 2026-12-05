@@ -1,5 +1,6 @@
 """타이틀 · 캐릭터 선택 · 결과 화면. 모든 씬은 update(dt, inp)와 draw(draw, image)만 맞춘다."""
 from game import config
+from game.battle import BattleScene
 from game.characters import CHARACTERS, MAX_HP_BARS, MAX_ATK_BARS, MAX_PARRY_BARS
 from game.sprites import (make_sprite, draw_text, draw_text_center, draw_text_right,
                           TITLE_BLADE, TITLE_SHARD, TITLE_PAL, PLAYER_IDLE)
@@ -60,6 +61,8 @@ class SelectScene:
             self.index = (self.index - 1) % len(CHARACTERS)
         if inp.just_pressed("RIGHT"):
             self.index = (self.index + 1) % len(CHARACTERS)
+        if inp.just_pressed("B"):
+            return BattleScene(CHARACTERS[self.index])
         if inp.just_pressed("A"):
             return TitleScene()
         return None
