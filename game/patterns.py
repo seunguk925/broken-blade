@@ -28,3 +28,5 @@ SLASH_RADIUS = 8
 SLAM_DELAY = 0.7        # 경고 원이 보인 뒤 폭발까지
 SLAM_BLAST_TIME = 0.2   # 폭발 그림이 남아 있는 시간
 SLAM_RADIUS = 28
+COUNTER_SPEED = 400     # 패링 성공 후 칼끝에서 보스로 날아가는 반격 검기
+COUNTER_RADIUS = 8
