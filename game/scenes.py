@@ -2,8 +2,8 @@
 from game import config
 from game.battle import BattleScene
 from game.characters import CHARACTERS, MAX_HP_BARS, MAX_ATK_BARS, MAX_PARRY_BARS
-from game.sprites import (make_sprite, draw_text, draw_text_center, draw_text_right,
-                          TITLE_BLADE, TITLE_SHARD, TITLE_PAL, PLAYER_IDLE)
+from game.sprites import (make_sprite, darken_palette, draw_text, draw_text_center, draw_text_right,
+                          TITLE_BLADE, TITLE_SHARD, TITLE_PAL, PLAYER_IDLE, BOSS, BOSS_PAL)
 
 
 def fill_screen(draw, color):
@@ -89,3 +89,61 @@ class SelectScene:
             fill = config.GOLD if i == self.index else config.LINE
             draw.rectangle((x, 202, x + 5, 207), fill=fill)
         draw_text_center(draw, 224, "B:SELECT  A:BACK", 8, config.MUTED)
+
+
+def format_time(seconds):
+    seconds = int(seconds)
+    return f"{seconds // 60:02d}:{seconds % 60:02d}"
+
+
+class ResultScene:
+    """CLEAR 또는 GAME OVER. GAME OVER면 같은 캐릭터로 쓰러진 페이즈부터 재도전."""
+
+    def __init__(self, character, cleared, time, parry_count, phase):
+        self.character = character
+        self.cleared = cleared
+        self.time = time
+        self.parry_count = parry_count
+        self.phase = phase
+        self.timer = 0.0
+        if cleared:
+            self.sprite = make_sprite(PLAYER_IDLE, character["palette"], 4)
+        else:
+            self.sprite = make_sprite(BOSS, darken_palette(BOSS_PAL, 0.55), 2)
+
+    def update(self, dt, inp):
+        self.timer += dt
+        if self.timer < config.RESULT_INPUT_DELAY:
+            return None
+        if inp.just_pressed("B"):
+            if self.cleared:
+                return TitleScene()
+            return BattleScene(self.character, self.phase)
+        if inp.just_pressed("A") and not self.cleared:
+            return TitleScene()
+        return None
+
+    def draw(self, draw, image):
+        fill_screen(draw, config.BG)
+        if self.cleared:
+            draw_text_center(draw, 30, "CLEAR", 24, config.GOLD)
+            draw.ellipse((80, 116, 159, 127), fill=config.PEDESTAL)
+            image.paste(self.sprite, (88, 58), self.sprite)
+            self.draw_record_box(draw, 140)
+            draw_text_center(draw, 222, "B:TITLE", 8, config.MUTED)
+        else:
+            draw_text_center(draw, 30, "GAME OVER", 16, config.BOSS_HP)
+            image.paste(self.sprite, (96, 66), self.sprite)
+            draw_text_center(draw, 128, f"FALLEN AT PHASE {self.phase}", 8, config.DIM)
+            self.draw_record_box(draw, 146)
+            draw_text_center(draw, 222, "B:RETRY  A:TITLE", 8, config.MUTED)
+
+    def draw_record_box(self, draw, top):
+        rows = [("WARDEN", self.character["name"]),
+                ("TIME", format_time(self.time)),
+                ("PARRY", str(self.parry_count))]
+        draw.rectangle((40, top, 199, top + 51), outline=config.LINE)
+        for i, (label, value) in enumerate(rows):
+            y = top + 8 + i * 14
+            draw_text(draw, 48, y, label, 8, config.DIM)
+            draw_text_right(draw, 192, y, value, 8, config.TEXT)
