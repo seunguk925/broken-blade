@@ -7,7 +7,8 @@ import math
 
 from game import config
 from game.patterns import (PATTERNS, SLASH_SPEED, SLASH_RADIUS,
-                           SLAM_DELAY, SLAM_BLAST_TIME, SLAM_RADIUS)
+                           SLAM_DELAY, SLAM_BLAST_TIME, SLAM_RADIUS,
+                           COUNTER_SPEED, COUNTER_RADIUS)
 
 
 def distance(x1, y1, x2, y2):
@@ -77,6 +78,10 @@ class Slash(Attack):
         draw.arc((tx - 12, ty - 12, tx + 12, ty + 12), 0, 180, fill="#6b6880", width=3)
         draw.arc((self.x - 12, self.y - 12, self.x + 12, self.y + 12), 0, 180, fill=config.NORMAL, width=3)
 
+    def on_parried(self, battle):
+        self.done = True
+        battle.spawn_counter()
+
 
 class Slam(Attack):
     """빨간색 패링 불가 내려찍기: 발밑에 경고 원 → 0.7초 뒤 폭발. 구르기 무적으로만 피한다."""
@@ -106,3 +111,33 @@ class Slam(Attack):
         else:
             draw.ellipse((x - r, y - r, x + r, y + r), fill=config.UNBLOCK)
             draw.ellipse((x - 18, y - 18, x + 18, y + 18), fill=config.BOSS_HP_HI)
+
+
+class CounterSlash(Attack):
+    """금색 반격 검기: 패링에 성공하면 칼끝에서 보스 쪽으로 날아가 맞힌다.
+
+    보스 피해는 패링하는 순간이 아니라, 이게 보스에 닿는 순간 damage_boss()에서 들어간다.
+    """
+
+    def __init__(self, x, y):
+        super().__init__(x, y, COUNTER_RADIUS, "normal")
+        self.dx, self.dy = direction_to(x, y, config.BOSS_X, config.BOSS_Y)
+
+    def update(self, dt, battle):
+        self.x += self.dx * COUNTER_SPEED * dt
+        self.y += self.dy * COUNTER_SPEED * dt
+        if circles_touch(self, battle.boss):
+            battle.damage_boss(battle.player.attack)
+            self.done = True
+        elif off_screen(self.x, self.y):
+            self.done = True
+
+    def can_hit_now(self, player):
+        return False  # 플레이어 편 공격이라 플레이어를 맞추지 않는다
+
+    def draw(self, draw, image):
+        # 뒤로 14px 간격 잔상 2개(점점 어둡게) + 앞에 금색 호 (지름 24 원의 위쪽 반)
+        for step, color in ((2, "#4a3f22"), (1, "#8a7236"), (0, config.GOLD)):
+            x = self.x - self.dx * 14 * step
+            y = self.y - self.dy * 14 * step
+            draw.arc((x - 12, y - 12, x + 12, y + 12), 180, 360, fill=color, width=3)

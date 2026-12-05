@@ -1,8 +1,12 @@
 from game import config
-from game.attacks import Slash, Slam
+from game.attacks import Slash, Slam, CounterSlash, direction_to
 from game.background import draw_background
 from game.boss import Boss
 from game.player import Player
+from game.sprites import (make_sprite, draw_text, draw_text_center, draw_text_right,
+                          HEART, HEART_FULL, HEART_EMPTY)
+
+FACING_MIN = 0.38  # cos 67.5도: 정확히 그 방향이거나 바로 옆 방향까지 인정
 
 
 class BattleScene:
@@ -12,15 +16,64 @@ class BattleScene:
         self.player = Player(character)
         self.boss = Boss(start_phase)
         self.attacks = []
-        self.bg = draw_background()  # 배경은 한 번만 그려 두고 매 프레임 붙여 넣는다
+        self.elapsed = 0.0     # 전투 시간 (결과 화면 기록)
+        self.end_timer = 0.0   # 승패가 난 뒤 결과 화면까지 남은 시간
+        self.intro_timer = config.READY_TIME + config.FIGHT_TIME
+        self.banner_text = ""
+        self.banner_color = config.TEXT
+        self.banner_timer = 0.0
+
+        # 그림은 전투를 시작할 때 한 번만 만든다
+        self.bg = draw_background()
+        self.heart_full = make_sprite(HEART, HEART_FULL, 1)
+        self.heart_empty = make_sprite(HEART, HEART_EMPTY, 1)
 
     def update(self, dt, inp):
+        self.banner_timer = max(0.0, self.banner_timer - dt)
         self.player.update(dt, inp)
+        if self.intro_timer > 0:  # READY · FIGHT! 동안 보스는 가만히
+            self.intro_timer -= dt
+            return None
+        if self.is_over():
+            return self.update_ending(dt)
+        self.elapsed += dt
         self.boss.update(dt, self)
-        for attack in self.attacks:
-            attack.update(dt, self)
-        self.attacks = [a for a in self.attacks if not a.done]
+        self.update_attacks(dt)
+        self.check_end()
         return None
+
+    def is_over(self):
+        return self.boss.hp <= 0 or self.player.hp <= 0
+
+    def check_end(self):
+        if self.is_over():
+            self.end_timer = config.END_DELAY
+            self.clear_attacks()
+
+    def clear_attacks(self):
+        for attack in self.attacks:
+            attack.done = True
+        self.attacks = []
+
+    def update_ending(self, dt):
+        self.end_timer -= dt
+        if self.end_timer > 0:
+            return None
+        # scenes.py가 이 파일을 import하므로, 서로 물리지 않게 쓸 때 import한다
+        from game.scenes import ResultScene
+        cleared = self.boss.hp <= 0
+        return ResultScene(self.character, cleared, self.elapsed,
+                           self.player.parry_count, self.boss.phase)
+
+    def update_attacks(self, dt):
+        # 도중에 공격이 추가·정리될 수 있어서 복사본을 돌린다
+        for attack in list(self.attacks):
+            if not attack.done:
+                attack.update(dt, self)
+        for attack in list(self.attacks):
+            if attack.can_hit_now(self.player):
+                self.resolve_contact(attack)
+        self.attacks = [a for a in self.attacks if not a.done]
 
     def spawn_attack(self, pattern_key):
         """보스가 공격 상태에 들어갈 때 부른다. 새로 만든 공격 목록을 돌려준다."""
@@ -32,9 +85,85 @@ class BattleScene:
         self.attacks.extend(new)
         return new
 
+    def spawn_counter(self):
+        x, y = self.player.blade_tip()
+        self.attacks.append(CounterSlash(x, y))
+
+    # ---------- 판정: 모든 공격은 여기 한 곳에서 판정한다 ----------
+
+    def resolve_contact(self, attack):
+        p = self.player
+        # 1) 피격 무적 중이면 무시
+        if p.is_invincible():
+            return
+        # 2) 패링 판정 중 + 지금 패링 가능한 공격 + 공격 쪽을 보고 막음 → 패링 성공
+        if p.is_parry_active() and attack.is_parryable() and self.is_facing(attack):
+            attack.hit_done = True
+            attack.on_parried(self)
+            p.on_parry_success()
+            return
+        # 3) 구르는 중 + 피할 수 있는 공격 → 그냥 통과 (한 번 피한 공격은 다시 판정 안 함)
+        if p.is_dodging() and attack.is_dodgeable():
+            attack.hit_done = True
+            return
+        # 4) 그 외 (방향이 틀린 패링 포함) → 맞음
+        attack.hit_done = True
+        p.take_hit()
+
+    def is_facing(self, attack):
+        """패링 방향과 '플레이어 → 공격' 방향의 내적이 크면 그쪽을 보고 막은 것."""
+        p = self.player
+        tx, ty = direction_to(p.x, p.y, attack.x, attack.y)
+        dx, dy = p.parry_direction
+        return dx * tx + dy * ty >= FACING_MIN
+
+    def damage_boss(self, amount):
+        """보스 피해는 반격이 보스에 닿는 순간 여기서만 들어간다."""
+        self.boss.take_damage(amount)
+
+    def show_banner(self, text, color, time):
+        self.banner_text, self.banner_color, self.banner_timer = text, color, time
+
+    # ---------- 그리기: 배경 → 보스 → 공격 → 플레이어 → HUD → 배너 ----------
+
     def draw(self, draw, image):
         image.paste(self.bg, (0, 0))
         self.boss.draw(draw, image)
         for attack in self.attacks:
             attack.draw(draw, image)
         self.player.draw(draw, image)
+        self.draw_top_hud(draw)
+        self.draw_bottom_hud(draw, image)
+        self.draw_banner(draw)
+
+    def draw_top_hud(self, draw):
+        draw.rectangle((0, 0, 239, 13), fill=config.HUD)
+        draw_text(draw, 4, 3, f"P{self.boss.phase}", 8, config.GOLD)
+        draw.rectangle((24, 3, 235, 10), fill=config.BOSS_HP_BG, outline=config.BOSS_HP_BORDER)
+        width = 210 * self.boss.hp // self.boss.max_hp
+        if width > 0:
+            draw.rectangle((25, 4, 24 + width, 9), fill=config.BOSS_HP)
+            draw.rectangle((25, 4, 24 + width, 5), fill=config.BOSS_HP_HI)
+        for x in (95, 165):  # 체력 10·20 = 페이즈 경계 눈금
+            draw.line((x, 4, x, 9), fill="white")
+
+    def draw_bottom_hud(self, draw, image):
+        draw.rectangle((0, 226, 239, 239), fill=config.HUD)
+        for i in range(self.player.max_hp):
+            heart = self.heart_full if i < self.player.hp else self.heart_empty
+            image.paste(heart, (4 + i * 9, 230), heart)
+        draw_text_right(draw, 236, 229, self.player.name, 8, config.DIM)
+
+    def draw_banner(self, draw):
+        if self.intro_timer > config.FIGHT_TIME:
+            text, color = "READY", config.TEXT
+        elif self.intro_timer > 0:
+            text, color = "FIGHT!", config.GOLD
+        elif self.banner_timer > 0:
+            text, color = self.banner_text, self.banner_color
+        else:
+            return
+        draw.rectangle((0, 106, 239, 134), fill=config.HUD)
+        draw.line((0, 106, 239, 106), fill=color)
+        draw.line((0, 134, 239, 134), fill=color)
+        draw_text_center(draw, 112, text, 16, color)
