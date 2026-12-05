@@ -158,6 +158,7 @@ class BattleScene:
             self.add_effect("block", self.boss.x, self.boss.y - 34, config.BLOCK_TIME)
             return
         self.boss.take_damage(amount)
+        self.add_effect("damage", 146, 40, config.DAMAGE_NUMBER_TIME, f"-{amount}")
         new_phase = phase_for_hp(self.boss.hp)
         if self.boss.hp > 0 and new_phase > self.boss.phase:
             self.enter_phase(new_phase)
@@ -200,8 +201,8 @@ class BattleScene:
 
     # ---------- 연출 ----------
 
-    def add_effect(self, kind, x, y, time):
-        self.effects.append({"kind": kind, "x": x, "y": y, "timer": time, "time": time})
+    def add_effect(self, kind, x, y, time, text=""):
+        self.effects.append({"kind": kind, "x": x, "y": y, "timer": time, "time": time, "text": text})
 
     def update_effects(self, dt):
         for effect in self.effects:
@@ -214,6 +215,20 @@ class BattleScene:
                 draw_text_center(draw, int(effect["y"]), "BLOCK", 8, config.DIM)
             elif effect["kind"] == "spark":
                 self.draw_spark(draw, image, effect)
+            elif effect["kind"] == "damage":
+                self.draw_damage_number(draw, effect)
+
+    def draw_damage_number(self, draw, effect):
+        """보스 오른쪽 위 '-공격력'. 떠오르다가 마지막 0.2초는 깜빡이며 사라진다."""
+        timer = effect["timer"]
+        if timer < 0.2 and int(timer * 15) % 2 == 1:
+            return
+        progress = 1 - timer / effect["time"]
+        x = int(effect["x"])
+        y = int(effect["y"] - config.DAMAGE_NUMBER_RISE * progress)
+        for ox, oy in ((-2, 0), (2, 0), (0, -2), (0, 2)):  # 검은 테두리를 먼저 그린다
+            draw_text(draw, x + ox, y + oy, effect["text"], 16, "black")
+        draw_text(draw, x, y, effect["text"], 16, config.GOLD)
 
     def draw_spark(self, draw, image, effect):
         """0.15초 동안 커지는 노란 원 + 대각선 짧은 선 4개 + 불꽃 그림."""

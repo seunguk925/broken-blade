@@ -41,6 +41,8 @@ HITSTOP_TIME = 0.08      # 패링 성공 시 게임을 잠깐 멈춤
 SPARK_TIME = 0.15        # 패링 스파크
 SHAKE_TIME = 0.25        # 맞았을 때 화면 흔들림
 SHAKE_PIXELS = 3
+DAMAGE_NUMBER_TIME = 0.5  # 데미지 숫자가 떠 있는 시간
+DAMAGE_NUMBER_RISE = 12   # 그동안 떠오르는 높이(px)
 
 # 전투 연출 시간
 READY_TIME = 0.6        # 시작 배너 READY
