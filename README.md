@@ -75,7 +75,7 @@
 **PC 미리보기 (Windows·맥 공통)**
 
 ```powershell
-.venv\Scriptsctivate        # 맥: source .venv/bin/activate
+.venv\Scripts\activate        # 맥: source .venv/bin/activate
 pip install pillow
 python preview.py
 ```
