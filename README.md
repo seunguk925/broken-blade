@@ -65,18 +65,49 @@
 | 화면 | 1.3" 240×240 TFT LCD (ST7789), SPI |
 | 입력 | 5방향 조이스틱 + 버튼 2개, GPIO |
 | 언어 | Python 3 |
-| 라이브러리 | Adafruit Blinka, adafruit-circuitpython-rgb-display, Pillow, numpy |
-| 미리보기 | pygame (맥에서 Pi 없이 실행) |
-| 개발 도구 | VS Code Remote-SSH, Git·GitHub |
+| 라이브러리 | Adafruit Blinka, adafruit-circuitpython-rgb-display, Pillow (게임 로직은 표준 라이브러리 + Pillow만 사용) |
+| 미리보기 | tkinter (Windows·맥에서 Pi 없이 실행, 파이썬 기본 포함) |
+| 폰트 | Press Start 2P (SIL OFL, `assets/fonts/`) |
+| 개발 도구 | VS Code, Git·GitHub |
 
 ## 실행
+
+**PC 미리보기 (Windows·맥 공통)**
+
+```powershell
+.venv\Scriptsctivate        # 맥: source .venv/bin/activate
+pip install pillow
+python preview.py
+```
+방향키 = 패링 방향, Z = 회피(A), X = 패링(B). 창을 닫으면 끝난다.
+
+**라즈베리파이**
 
 ```bash
 cd ~/pi-game
 source ~/env/bin/activate
 python main.py
 ```
-`Ctrl+C`로 종료하면 화면을 지우고 백라이트를 끈다.
+`Ctrl+C`로 종료하면 화면을 지우고 백라이트를 끈다. Windows에서 `main.py`는 `board` 모듈이 없어 실행되지 않는 게 정상이다.
+
+**스모크 테스트 (화면 없이 에러 확인)**
+
+```bash
+python tools/smoke_test.py
+```
+캐릭터 3명 × 랜덤 입력 5분, 자동 패링으로 CLEAR, 무입력 GAME OVER → 재도전까지 돌려 보고 결과를 출력한다.
+
+## 폴더 구조
+
+```
+main.py          # 파이 실행: hw 화면·버튼 + game.App
+preview.py       # PC 실행: tkinter 창 + 키보드 → game.App
+hw/              # 하드웨어 코드 (ST7789 화면, GPIO 버튼)
+game/            # 게임 로직 (표준 라이브러리 + Pillow만, 하드웨어 import 없음)
+assets/fonts/    # Press Start 2P 폰트와 라이선스
+tools/           # 스모크 테스트
+docs/            # 설계서(SPEC.md), 발표용 코드 설명서(CODE_GUIDE.md)
+```
 <br>
 
 # 📌 Convention
