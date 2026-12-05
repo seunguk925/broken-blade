@@ -96,8 +96,17 @@ class Boss:
             image.paste(self.flash_sprite, (96, 36), self.flash_sprite)
         else:
             image.paste(self.sprite, (96, 38), self.sprite)
+        if self.shielded:
+            self.draw_shield_ring(draw)
         if self.state == "warn" and int(self.timer * 16) % 2 == 0:  # 8Hz 깜빡임
             self.draw_warn_ring(draw)
+
+    def draw_shield_ring(self, draw):
+        """기둥이 남아 있는 동안 보스 주위 점선 원 (보호막 표시)."""
+        r = config.SHIELD_RING_DIAMETER // 2
+        box = (self.x - r, self.y - r, self.x + r, self.y + r)
+        for start in range(0, 360, 20):
+            draw.arc(box, start, start + 10, fill="#8c86a8", width=1)
 
     def draw_warn_ring(self, draw):
         r = config.WARN_RING_DIAMETER // 2

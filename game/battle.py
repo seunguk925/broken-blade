@@ -1,10 +1,11 @@
 from game import config
-from game.attacks import Slash, Slam, Wave, Boomerang, CounterSlash, direction_to
+from game.attacks import (Slash, Slam, Wave, Boomerang, Orb, CounterSlash,
+                          make_orb_fan, direction_to, distance)
 from game.background import draw_background
 from game.boss import Boss, phase_for_hp
 from game.player import Player
 from game.sprites import (make_sprite, draw_text, draw_text_center, draw_text_right,
-                          HEART, HEART_FULL, HEART_EMPTY)
+                          HEART, HEART_FULL, HEART_EMPTY, PILLAR, RUBBLE, PILLAR_PAL)
 
 FACING_MIN = 0.38  # cos 67.5도: 정확히 그 방향이거나 바로 옆 방향까지 인정
 
@@ -16,6 +17,8 @@ class BattleScene:
         self.player = Player(character)
         self.boss = Boss(start_phase)
         self.attacks = []
+        self.pillars = []      # 3페이즈 방패 기둥: {"x", "y", "alive"}
+        self.effects = []      # 잠깐 보였다 사라지는 연출: {"kind", "x", "y", "timer"}
         self.elapsed = 0.0     # 전투 시간 (결과 화면 기록)
         self.end_timer = 0.0   # 승패가 난 뒤 결과 화면까지 남은 시간
         self.intro_timer = config.READY_TIME + config.FIGHT_TIME
@@ -27,9 +30,14 @@ class BattleScene:
         self.bg = draw_background()
         self.heart_full = make_sprite(HEART, HEART_FULL, 1)
         self.heart_empty = make_sprite(HEART, HEART_EMPTY, 1)
+        self.pillar_img = make_sprite(PILLAR, PILLAR_PAL)
+        self.rubble_img = make_sprite(RUBBLE, PILLAR_PAL)
+        if start_phase == 3:  # 3페이즈부터 재도전해도 기둥은 다시 선다
+            self.raise_pillars()
 
     def update(self, dt, inp):
         self.banner_timer = max(0.0, self.banner_timer - dt)
+        self.update_effects(dt)
         self.player.update(dt, inp)
         if self.intro_timer > 0:  # READY · FIGHT! 동안 보스는 가만히
             self.intro_timer -= dt
@@ -39,6 +47,7 @@ class BattleScene:
         self.elapsed += dt
         self.boss.update(dt, self)
         self.update_attacks(dt)
+        self.update_pillars()
         self.check_end()
         return None
 
@@ -83,6 +92,8 @@ class BattleScene:
             new = [Slam(p.x, p.y + 8)]
         elif pattern_key == "undodgeable":
             new = [Wave(bx, by)]
+        elif pattern_key == "reflect":  # 3페이즈: 3발 부채꼴
+            new = make_orb_fan(bx, by + 10, p.x, p.y)
         elif pattern_key == "boomerang":
             new = [Boomerang(bx, by + 10, p.x, p.y)]
         else:  # "normal"
@@ -124,6 +135,9 @@ class BattleScene:
 
     def damage_boss(self, amount):
         """보스 피해는 반격이 보스에 닿는 순간 여기서만 들어간다."""
+        if self.boss.shielded:  # 기둥이 남아 있으면 막힌다
+            self.add_effect("block", self.boss.x, self.boss.y - 34, config.BLOCK_TIME)
+            return
         self.boss.take_damage(amount)
         new_phase = phase_for_hp(self.boss.hp)
         if self.boss.hp > 0 and new_phase > self.boss.phase:
@@ -133,21 +147,77 @@ class BattleScene:
         self.clear_attacks()
         self.boss.enter_phase(phase)
         self.show_banner(f"PHASE {phase}", config.GOLD, config.PHASE_BANNER_TIME)
+        if phase == 3:
+            self.raise_pillars()
+
+    # ---------- 3페이즈 방패 기둥 ----------
+
+    def raise_pillars(self):
+        self.pillars = []
+        for x, y in config.PILLARS:
+            self.pillars.append({"x": x, "y": y, "alive": True})
+        self.boss.shielded = True
+
+    def update_pillars(self):
+        """튕겨 낸 반사탄만 기둥을 부술 수 있다."""
+        for attack in self.attacks:
+            if not isinstance(attack, Orb) or not attack.reflected or attack.done:
+                continue
+            for pillar in self.pillars:
+                d = distance(attack.x, attack.y, pillar["x"], pillar["y"])
+                if pillar["alive"] and d <= attack.radius + config.PILLAR_RADIUS:
+                    attack.done = True
+                    self.break_pillar(pillar)
+                    break
+
+    def break_pillar(self, pillar):
+        pillar["alive"] = False
+        for other in self.pillars:
+            if other["alive"]:
+                return
+        # 기둥을 전부 부수면 보호막이 풀린다
+        self.boss.shielded = False
+        self.show_banner("SHIELD BROKEN", config.REFLECT, config.SHIELD_BROKEN_TIME)
+
+    # ---------- 연출 ----------
+
+    def add_effect(self, kind, x, y, time):
+        self.effects.append({"kind": kind, "x": x, "y": y, "timer": time})
+
+    def update_effects(self, dt):
+        for effect in self.effects:
+            effect["timer"] -= dt
+        self.effects = [e for e in self.effects if e["timer"] > 0]
+
+    def draw_effects(self, draw, image):
+        for effect in self.effects:
+            if effect["kind"] == "block":
+                draw_text_center(draw, int(effect["y"]), "BLOCK", 8, config.DIM)
 
     def show_banner(self, text, color, time):
         self.banner_text, self.banner_color, self.banner_timer = text, color, time
 
-    # ---------- 그리기: 배경 → 보스 → 공격 → 플레이어 → HUD → 배너 ----------
+    # ---------- 그리기: 배경 → 기둥 → 보스 → 공격 → 플레이어 → 이펙트 → HUD → 배너 ----------
 
     def draw(self, draw, image):
         image.paste(self.bg, (0, 0))
+        self.draw_pillars(image)
         self.boss.draw(draw, image)
         for attack in self.attacks:
             attack.draw(draw, image)
         self.player.draw(draw, image)
+        self.draw_effects(draw, image)
         self.draw_top_hud(draw)
         self.draw_bottom_hud(draw, image)
         self.draw_banner(draw)
+
+    def draw_pillars(self, image):
+        for pillar in self.pillars:
+            x, y = pillar["x"] - 8, pillar["y"] - 12
+            if pillar["alive"]:
+                image.paste(self.pillar_img, (x, y), self.pillar_img)
+            else:  # 잔해는 기둥 자리 아래쪽에 맞춰 그린다
+                image.paste(self.rubble_img, (x, y + 16), self.rubble_img)
 
     def draw_top_hud(self, draw):
         draw.rectangle((0, 0, 239, 13), fill=config.HUD)
