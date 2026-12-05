@@ -1,7 +1,7 @@
 from game import config
-from game.attacks import Slash, Slam, CounterSlash, direction_to
+from game.attacks import Slash, Slam, Wave, Boomerang, CounterSlash, direction_to
 from game.background import draw_background
-from game.boss import Boss
+from game.boss import Boss, phase_for_hp
 from game.player import Player
 from game.sprites import (make_sprite, draw_text, draw_text_center, draw_text_right,
                           HEART, HEART_FULL, HEART_EMPTY)
@@ -78,10 +78,15 @@ class BattleScene:
     def spawn_attack(self, pattern_key):
         """보스가 공격 상태에 들어갈 때 부른다. 새로 만든 공격 목록을 돌려준다."""
         p = self.player
-        if pattern_key == "normal":
-            new = [Slash(config.BOSS_X, config.BOSS_Y + 10, p.x, p.y)]
-        else:  # "unblockable": 플레이어 발밑에 내려찍기
+        bx, by = config.BOSS_X, config.BOSS_Y
+        if pattern_key == "unblockable":  # 플레이어 발밑에 내려찍기
             new = [Slam(p.x, p.y + 8)]
+        elif pattern_key == "undodgeable":
+            new = [Wave(bx, by)]
+        elif pattern_key == "boomerang":
+            new = [Boomerang(bx, by + 10, p.x, p.y)]
+        else:  # "normal"
+            new = [Slash(bx, by + 10, p.x, p.y)]
         self.attacks.extend(new)
         return new
 
@@ -120,6 +125,14 @@ class BattleScene:
     def damage_boss(self, amount):
         """보스 피해는 반격이 보스에 닿는 순간 여기서만 들어간다."""
         self.boss.take_damage(amount)
+        new_phase = phase_for_hp(self.boss.hp)
+        if self.boss.hp > 0 and new_phase > self.boss.phase:
+            self.enter_phase(new_phase)
+
+    def enter_phase(self, phase):
+        self.clear_attacks()
+        self.boss.enter_phase(phase)
+        self.show_banner(f"PHASE {phase}", config.GOLD, config.PHASE_BANNER_TIME)
 
     def show_banner(self, text, color, time):
         self.banner_text, self.banner_color, self.banner_timer = text, color, time
