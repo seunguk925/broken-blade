@@ -22,6 +22,12 @@ PARRY_RECOVERY = 0.25   # 패링 판정 시간이 끝난 뒤 후딜
 HIT_INVINCIBLE = 1.0    # 맞은 뒤 무적 시간
 ARROW_DISTANCE = 18     # 패링 방향 화살표가 그려지는 거리
 
+# 보스 (체력·페이즈 수치는 patterns.py)
+BOSS_X, BOSS_Y = 120, 62
+BOSS_RADIUS = 22
+BOSS_FLASH_TIME = 0.1   # 맞았을 때 흰색으로 깜빡이는 시간
+WARN_RING_DIAMETER = 68
+
 # 색 (부록 A-3)
 BG = "#0f1124"
 FLOOR = "#161a33"

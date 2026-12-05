@@ -1,0 +1,30 @@
+"""보스 공격 패턴 데이터. 코드는 이 표를 읽어서 쓰고, 밸런스는 숫자만 바꿔서 조절한다."""
+from game import config
+
+PATTERNS = {
+    "normal": {"name": "NORMAL", "color": config.NORMAL, "parryable": True, "dodgeable": True},
+    "unblockable": {"name": "UNBLOCKABLE", "color": config.UNBLOCK, "parryable": False, "dodgeable": True},
+    "undodgeable": {"name": "UNDODGEABLE", "color": config.UNDODGE, "parryable": True, "dodgeable": False},
+    # 부메랑은 돌아올 때만 패링 가능 (Boomerang.is_parryable에서 따로 판단)
+    "boomerang": {"name": "BOOMERANG", "color": config.BOOMERANG, "parryable": True, "dodgeable": True},
+    "reflect": {"name": "REFLECT", "color": config.REFLECT, "parryable": True, "dodgeable": True},
+}
+
+# 페이즈별: 쓰는 패턴, 예고 시간(초), 공격 사이 대기 시간(초)
+PHASES = {
+    1: {"patterns": ["normal", "unblockable"], "warn": 0.8, "idle": 1.0},
+    2: {"patterns": ["normal", "unblockable", "undodgeable", "boomerang"], "warn": 0.65, "idle": 0.7},
+    3: {"patterns": ["reflect", "unblockable"], "warn": 0.6, "idle": 0.6},
+}
+# 3페이즈에서 방패 기둥을 다 부수면 5종 전부
+PHASE3_OPEN_PATTERNS = ["normal", "unblockable", "undodgeable", "boomerang", "reflect"]
+
+BOSS_MAX_HP = 30
+PHASE_START_HP = {1: 30, 2: 20, 3: 10}  # 재도전할 때 이 체력부터 시작
+
+# 공격별 수치 (px/s, 초, px)
+SLASH_SPEED = 150
+SLASH_RADIUS = 8
+SLAM_DELAY = 0.7        # 경고 원이 보인 뒤 폭발까지
+SLAM_BLAST_TIME = 0.2   # 폭발 그림이 남아 있는 시간
+SLAM_RADIUS = 28
