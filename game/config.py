@@ -28,6 +28,13 @@ BOSS_RADIUS = 22
 BOSS_FLASH_TIME = 0.1   # 맞았을 때 흰색으로 깜빡이는 시간
 WARN_RING_DIAMETER = 68
 PHASE_BANNER_TIME = 1.2  # 페이즈 전환 배너 (이 동안 보스 무적·공격 안 함)
+SHIELD_RING_DIAMETER = 80
+
+# 3페이즈 방패 기둥: 플레이어(120,195)에서 ↖ ↑ ↗ 45도 직선이 각 기둥 중심을 지나는 자리
+PILLARS = [(38, 112), (120, 112), (202, 112)]
+PILLAR_RADIUS = 12
+BLOCK_TIME = 0.4         # 보호막에 막혔을 때 BLOCK 글자
+SHIELD_BROKEN_TIME = 0.8
 
 # 전투 연출 시간
 READY_TIME = 0.6        # 시작 배너 READY
