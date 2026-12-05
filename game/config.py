@@ -13,6 +13,15 @@ FONT_PATH = os.path.join(ROOT, "assets", "fonts", "PressStart2P-Regular.ttf")
 # 입력
 DIRECTION_BUFFER = 0.15  # 방향을 놓아도 이 시간 동안은 패링 방향으로 기억
 
+# 플레이어 (이동 없음, 화면 아래 가운데 고정)
+PLAYER_X, PLAYER_Y = 120, 195
+PLAYER_RADIUS = 8
+DODGE_TIME = 0.3        # 구르기 시간 (이 동안 무적)
+DODGE_COOLDOWN = 0.6    # 구르기 시작 기준 쿨타임
+PARRY_RECOVERY = 0.25   # 패링 판정 시간이 끝난 뒤 후딜
+HIT_INVINCIBLE = 1.0    # 맞은 뒤 무적 시간
+ARROW_DISTANCE = 18     # 패링 방향 화살표가 그려지는 거리
+
 # 색 (부록 A-3)
 BG = "#0f1124"
 FLOOR = "#161a33"
