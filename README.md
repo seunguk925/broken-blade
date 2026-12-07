@@ -88,12 +88,6 @@ python main.py
 ```
 `Ctrl+C`로 종료하면 화면을 지우고 백라이트를 끈다. Windows에서 `main.py`는 `board` 모듈이 없어 실행되지 않는 게 정상이다.
 
-**스모크 테스트 (화면 없이 에러 확인)**
-
-```bash
-python tools/smoke_test.py
-```
-캐릭터 3명 × 랜덤 입력 5분, 자동 패링으로 CLEAR, 무입력 GAME OVER → 재도전까지 돌려 보고 결과를 출력한다.
 
 ## 폴더 구조
 
@@ -103,8 +97,6 @@ preview.py       # PC 실행: tkinter 창 + 키보드 → game.App
 hw/              # 하드웨어 코드 (ST7789 화면, GPIO 버튼)
 game/            # 게임 로직 (표준 라이브러리 + Pillow만, 하드웨어 import 없음)
 assets/fonts/    # Press Start 2P 폰트와 라이선스
-tools/           # 스모크 테스트
-docs/            # 구현 설계서(SPEC.md)
 ```
 <br>
 
